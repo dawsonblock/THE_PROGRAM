@@ -992,7 +992,6 @@ class CritiqueResult:
 
 def critique(patch: PatchIR) -> CritiqueResult:
     """Pre-screen a patch for size, security, and quality."""
-    reasons: List[str] = []
     text = patch.patch_text
     if len(text) > PlatformConfig.MAX_PATCH_SIZE_BYTES:
         return CritiqueResult(
@@ -2059,7 +2058,14 @@ def generate_tests(
     # Write the test file
     stem = Path(target).stem
     test_dir = repo / "tests"
-    test_dir.mkdir(exist_ok=True)
+    try:
+        test_dir.mkdir(parents=True, exist_ok=True)
+    except Exception as e:
+        logger.warning(f"Could not create tests directory: {e}")
+        # Fallback to local tests/ in current working dir if repo is read-only
+        test_dir = Path("tests")
+        test_dir.mkdir(exist_ok=True)
+
     test_file = test_dir / f"test_{stem}.py"
     test_file.write_text(text.strip() + "\n", encoding="utf-8")
 
@@ -2220,9 +2226,7 @@ def agent_loop(
             full_log.append(
                 f"\n⚠️  Turn {i + 1}: LLM returned unparseable output, retrying...\n   Raw: {raw[:200]}"
             )
-            history.append(
-                f'SYSTEM: Your response was not valid JSON. Respond with a single JSON object like {{"tool":"scout","args":{{"task":"keyword"}}}}'
-            )
+
             continue
 
         tool_name = tool_call.get("tool", "")
