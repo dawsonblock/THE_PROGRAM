@@ -17,6 +17,7 @@ from code_raptor import (
     review_code,
     generate_tests,
     generate_docs,
+    agent_loop,
 )
 
 app = Flask(__name__)
@@ -245,6 +246,24 @@ def api_doc_gen():
         if not llm.available:
             return jsonify({"error": "No LLM provider configured."}), 400
         result = generate_docs(repo, doc_type=doc_type, llm=llm)
+        return jsonify({"result": result})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/agent", methods=["POST"])
+def api_agent():
+    data = request.json
+    repo = os.path.abspath(data.get("repo", "").strip())
+    objective = data.get("objective", "").strip()
+    max_iterations = int(data.get("max_iterations", 10))
+    if not repo or not objective:
+        return jsonify({"error": "Repository path and objective are required"}), 400
+    try:
+        llm = LLMProvider()
+        if not llm.available:
+            return jsonify({"error": "No LLM provider configured."}), 400
+        result = agent_loop(repo, objective, llm=llm, max_iterations=max_iterations)
         return jsonify({"result": result})
     except Exception as e:
         return jsonify({"error": str(e)}), 500

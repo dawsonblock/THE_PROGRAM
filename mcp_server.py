@@ -22,6 +22,7 @@ try:
         review_code,
         generate_tests,
         generate_docs,
+        agent_loop,
     )
 except ImportError:
     print(
@@ -273,6 +274,28 @@ def handle_tools_list(msg_id):
                         "required": ["repo"],
                     },
                 },
+                {
+                    "name": "code_raptor_agent",
+                    "description": "Autonomous agent loop. Give a high-level objective and the LLM will chain scout, explain, review, refactor, test-gen, doc-gen, search, and create tools as it sees fit.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "repo": {
+                                "type": "string",
+                                "description": "Absolute path to the repository.",
+                            },
+                            "objective": {
+                                "type": "string",
+                                "description": "High-level objective for the agent.",
+                            },
+                            "max_iterations": {
+                                "type": "integer",
+                                "description": "Max agent turns (default 10).",
+                            },
+                        },
+                        "required": ["repo", "objective"],
+                    },
+                },
             ]
         },
     }
@@ -460,6 +483,13 @@ def run_doc_gen(repo: str, doc_type: str = "readme"):
         return [{"type": "text", "text": result}]
 
 
+def run_agent(repo: str, objective: str, max_iterations: int = 10):
+    with suppress_stdout():
+        llm = LLMProvider()
+        result = agent_loop(repo, objective, llm=llm, max_iterations=max_iterations)
+        return [{"type": "text", "text": result}]
+
+
 def handle_tools_call(msg_id, params):
     """Dispatch the tool execution to the appropriate helper function."""
     requested_tool = params.get("name")
@@ -511,6 +541,12 @@ def handle_tools_call(msg_id, params):
         elif requested_tool == "code_raptor_doc_gen":
             content = run_doc_gen(
                 repo=tool_args.get("repo"), doc_type=tool_args.get("type", "readme")
+            )
+        elif requested_tool == "code_raptor_agent":
+            content = run_agent(
+                repo=tool_args.get("repo"),
+                objective=tool_args.get("objective"),
+                max_iterations=tool_args.get("max_iterations", 10),
             )
         else:
             send_error(msg_id, -32601, f"Unknown tool: {requested_tool}")

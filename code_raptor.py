@@ -2121,7 +2121,202 @@ def generate_docs(
 
 
 # ═══════════════════════════════════════════════════════════════
-# SECTION 18: CLI ENTRY POINT
+# SECTION 18: AUTONOMOUS AGENT LOOP
+# Source: ReAct-style agentic orchestrator — LLM controls tools
+# ═══════════════════════════════════════════════════════════════
+
+AGENT_TOOL_CATALOG = """
+Available tools (respond with JSON):
+
+1. scout       — {"tool":"scout","args":{"task":"<keyword>"}}
+   Discover relevant files in the repo without AI.
+
+2. explain     — {"tool":"explain","args":{"target":"<file_or_dir>"}}
+   Produce a structured architecture breakdown of a file/directory.
+
+3. review      — {"tool":"review","args":{"target":"<file>"}}
+   AI code review with severity findings and quality score.
+
+4. refactor    — {"tool":"refactor","args":{"target":"<file>","instruction":"<what to change>"}}
+   Generate a unified diff patch implementing the refactoring.
+
+5. test_gen    — {"tool":"test_gen","args":{"target":"<file>"}}
+   Generate a pytest test suite for a source file.
+
+6. doc_gen     — {"tool":"doc_gen","args":{"type":"readme|api|guide"}}
+   Generate project documentation.
+
+7. search      — {"tool":"search","args":{"task":"<bug description>"}}
+   Run the full autonomous search & repair pipeline.
+
+8. create      — {"tool":"create","args":{"dir":"<path>","task":"<description>"}}
+   Generate a new software project from scratch.
+
+9. done        — {"tool":"done","args":{"summary":"<final summary>"}}
+   Declare the objective complete and stop.
+""".strip()
+
+
+def agent_loop(
+    repo_path: str,
+    objective: str,
+    llm: Optional[Any] = None,
+    max_iterations: int = 10,
+) -> str:
+    """ReAct-style agent loop. The LLM autonomously decides which tools to call."""
+    llm = llm or LLMProvider()
+    if not llm.available:
+        return "Error: No LLM provider available."
+
+    repo = os.path.abspath(repo_path)
+    logger.info(f"Agent loop started — objective: {objective}")
+    logger.info(f"Agent max iterations: {max_iterations}")
+
+    system = (
+        "You are Code Raptor Agent, an autonomous AI software engineer.\n"
+        "You have access to the following tools. On each turn, decide which ONE tool to call next.\n"
+        "Respond with ONLY a single JSON object on ONE line — no markdown, no explanation.\n\n"
+        f"{AGENT_TOOL_CATALOG}\n\n"
+        "Rules:\n"
+        "- Call ONE tool per turn. You will see the result and can then decide the next step.\n"
+        "- When finished, call the 'done' tool with a summary of everything you accomplished.\n"
+        "- Think step by step: first understand the code, then act on it.\n"
+        f"- Working repo: {repo}\n"
+    )
+
+    history = []
+    full_log = [f"🦖 AGENT OBJECTIVE: {objective}\n{'=' * 60}"]
+
+    for i in range(max_iterations):
+        turn_prompt = f"Objective: {objective}\n\n"
+        if history:
+            turn_prompt += "Conversation so far:\n"
+            for h in history[-6:]:  # Keep last 6 turns for context
+                turn_prompt += h + "\n\n"
+        turn_prompt += f"Turn {i + 1}/{max_iterations}. Which tool do you call next? Respond with JSON only."
+
+        logger.info(f"Agent turn {i + 1}/{max_iterations}")
+        response = llm.complete(
+            turn_prompt, system=system, max_tokens=1024, temperature=0.1
+        )
+        raw = response.text.strip()
+
+        # Parse JSON from the LLM response
+        tool_call = None
+        try:
+            # Try to extract JSON from the response (handle markdown fences)
+            json_str = raw
+            if "```" in json_str:
+                json_str = re.search(r"```(?:json)?\s*(.*?)```", json_str, re.DOTALL)
+                json_str = json_str.group(1).strip() if json_str else raw
+            # Find first { ... } block
+            match = re.search(r"\{.*\}", json_str, re.DOTALL)
+            if match:
+                tool_call = json.loads(match.group())
+        except (json.JSONDecodeError, AttributeError):
+            pass
+
+        if not tool_call or "tool" not in tool_call:
+            full_log.append(
+                f"\n⚠️  Turn {i + 1}: LLM returned unparseable output, retrying...\n   Raw: {raw[:200]}"
+            )
+            history.append(
+                f'SYSTEM: Your response was not valid JSON. Respond with a single JSON object like {{"tool":"scout","args":{{"task":"keyword"}}}}'
+            )
+            continue
+
+        tool_name = tool_call.get("tool", "")
+        tool_args = tool_call.get("args", {})
+        full_log.append(f"\n🔧 Turn {i + 1}: {tool_name}({json.dumps(tool_args)})")
+        logger.info(f"Agent calling: {tool_name}({tool_args})")
+
+        # Execute the tool
+        if tool_name == "done":
+            summary = tool_args.get("summary", "Agent completed without summary.")
+            full_log.append(f"\n{'=' * 60}\n✅ AGENT COMPLETE\n{summary}")
+            logger.info(f"Agent done: {summary}")
+            history.append(f"AGENT called: done\nResult: {summary}")
+            break
+
+        result = _execute_agent_tool(tool_name, tool_args, repo, llm)
+        # Truncate result for context window efficiency
+        result_preview = result[:2000] + ("..." if len(result) > 2000 else "")
+        full_log.append(f"   Result: {result_preview}")
+        history.append(
+            f"AGENT called: {tool_name}({json.dumps(tool_args)})\nResult:\n{result_preview}"
+        )
+
+    else:
+        full_log.append(
+            f"\n{'=' * 60}\n⏰ AGENT REACHED MAX ITERATIONS ({max_iterations})"
+        )
+
+    return "\n".join(full_log)
+
+
+def _execute_agent_tool(tool_name: str, args: dict, repo: str, llm) -> str:
+    """Dispatch a tool call from the agent loop to the actual function."""
+    try:
+        if tool_name == "scout":
+            results = scout(repo, args.get("task", ""), max_results=10)
+            return (
+                "\n".join(
+                    f"  {r.relevance_score:.1f}  {r.path} — {r.reason}" for r in results
+                )
+                or "No results."
+            )
+
+        elif tool_name == "explain":
+            return explain_code(repo, args.get("target", "."), llm=llm)
+
+        elif tool_name == "review":
+            return review_code(repo, args.get("target", ""), llm=llm)
+
+        elif tool_name == "refactor":
+            return refactor_code(
+                repo, args.get("target", ""), args.get("instruction", ""), llm=llm
+            )
+
+        elif tool_name == "test_gen":
+            return generate_tests(repo, args.get("target", ""), llm=llm)
+
+        elif tool_name == "doc_gen":
+            return generate_docs(repo, doc_type=args.get("type", "readme"), llm=llm)
+
+        elif tool_name == "search":
+            result = search(
+                repo_path=repo,
+                task=args.get("task", ""),
+                llm=llm,
+                max_plans=2,
+                attempts_per_plan=2,
+            )
+            if result.best_patch:
+                return f"Search found a patch (confidence {result.best_patch.confidence:.2f}):\n{result.best_patch.patch_text[:1500]}"
+            return f"Search completed but no valid patches found. Stats: {result.stats}"
+
+        elif tool_name == "create":
+            success = create_software(
+                target_dir=os.path.abspath(args.get("dir", "./agent_output")),
+                task=args.get("task", ""),
+                llm=llm,
+                attempts=3,
+            )
+            return (
+                "Software creation succeeded."
+                if success
+                else "Software creation failed."
+            )
+
+        else:
+            return f"Unknown tool: {tool_name}. Available: scout, explain, review, refactor, test_gen, doc_gen, search, create, done"
+
+    except Exception as e:
+        return f"Tool '{tool_name}' raised an error: {e}"
+
+
+# ═══════════════════════════════════════════════════════════════
+# SECTION 19: CLI ENTRY POINT
 # Source: main.py — Unified command-line interface
 # ═══════════════════════════════════════════════════════════════
 
@@ -2266,6 +2461,18 @@ def cmd_doc_gen(args):
     return 0
 
 
+def cmd_agent(args):
+    llm = LLMProvider(provider=args.llm_provider, model=args.llm_model)
+    result = agent_loop(
+        repo_path=args.repo,
+        objective=args.objective,
+        llm=llm,
+        max_iterations=args.max_iterations,
+    )
+    print(result)
+    return 0
+
+
 def cmd_scout(args):
     results = scout(os.path.abspath(args.repo), args.task, max_results=args.max_results)
     print(f"\nScout found {len(results)} relevant files:\n")
@@ -2361,6 +2568,17 @@ def main() -> int:
     p_docgen.add_argument("--llm-provider", choices=llm_choices)
     p_docgen.add_argument("--llm-model")
 
+    p_agent = subparsers.add_parser("agent", help="Autonomous agent — LLM chains tools")
+    p_agent.add_argument("--repo", required=True, help="Repository path")
+    p_agent.add_argument(
+        "--objective", required=True, help="High-level objective for the agent"
+    )
+    p_agent.add_argument(
+        "--max-iterations", type=int, default=10, help="Max agent turns (default: 10)"
+    )
+    p_agent.add_argument("--llm-provider", choices=llm_choices)
+    p_agent.add_argument("--llm-model")
+
     args = parser.parse_args()
     if not args.command:
         parser.print_help()
@@ -2375,6 +2593,7 @@ def main() -> int:
         "review": cmd_review,
         "test-gen": cmd_test_gen,
         "doc-gen": cmd_doc_gen,
+        "agent": cmd_agent,
     }
     return dispatch[args.command](args)
 

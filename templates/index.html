@@ -287,6 +287,7 @@
             <button class="tab" onclick="switchTab('review')">Code Review</button>
             <button class="tab" onclick="switchTab('testgen')">Test Gen</button>
             <button class="tab" onclick="switchTab('docgen')">Doc Gen</button>
+            <button class="tab" onclick="switchTab('agent')">Autonomous Agent</button>
         </div>
 
         <!-- CREATE PANEL -->
@@ -468,7 +469,8 @@
         <div id="testgen" class="panel">
             <h2>Test Suite Generator</h2>
             <p class="panel-desc">Generate a comprehensive pytest test suite for any source file. Tests are written to
-                <code>tests/test_&lt;filename&gt;.py</code> and validated in the sandbox.</p>
+                <code>tests/test_&lt;filename&gt;.py</code> and validated in the sandbox.
+            </p>
             <div class="form-group">
                 <label>Repository Path</label>
                 <input type="text" id="tg_repo" placeholder="/Users/username/projects/my-app">
@@ -507,12 +509,38 @@
                 <div id="out_docgen" class="log-box"></div>
             </div>
         </div>
+
+        <!-- AGENT PANEL -->
+        <div id="agent" class="panel">
+            <h2>Autonomous Agent</h2>
+            <p class="panel-desc">Launch an autonomous AI agent to solve complex tasks. The agent will chain tools
+                (scout, explain, review, refactor, etc.) on its own until it achieves your objective.</p>
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="ag_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+            <div class="form-group">
+                <label>Agent Objective</label>
+                <textarea id="ag_obj" style="height: 100px;"
+                    placeholder="e.g. Find security vulnerabilities in the auth module, fix them, and generate tests."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Max Iterations</label>
+                <input type="number" id="ag_max" value="10" min="1" max="30">
+            </div>
+            <button class="run-btn" id="btn_agent" onclick="runAgent()">Launch Agent Loop</button>
+            <div class="results" id="res_agent" style="display: none;">
+                <h3>Agent Reasoning Trace</h3>
+                <div id="out_agent" class="log-box"
+                    style="white-space: pre-wrap; font-family: 'JetBrains Mono', monospace;"></div>
+            </div>
+        </div>
     </div>
 
     <script>
         // Set default path on load
         const currentPath = window.location.pathname;
-        
+
         function switchTab(tabId) {
             document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -536,19 +564,19 @@
             const btn = document.getElementById('btn_create');
             const resDiv = document.getElementById('res_create');
             const outDiv = document.getElementById('out_create');
-            
+
             if (!dir || !task) return alert("Target directory and task description are required.");
-            
+
             btn.disabled = true;
             btn.textContent = "Booting Genesis Engine...";
             resDiv.style.display = "block";
             outDiv.textContent = 'Agent is designing and generating code...\nThis requires multiple LLM calls and sandbox evaluations. Please leave this page open.';
-            
+
             try {
-                const data = await postData('/api/create', {dir, task, attempts});
-                if(data.error) {
+                const data = await postData('/api/create', { dir, task, attempts });
+                if (data.error) {
                     outDiv.textContent = `Error: ${data.error}`;
-                } else if(data.success) {
+                } else if (data.success) {
                     outDiv.textContent = `✅ Software Genesis Complete!\n\nAll components successfully generated and passed sandbox tests.\nLocation: ${data.dir}`;
                 } else {
                     outDiv.textContent = `❌ Software Genesis Failed.\n\nThe AI exhausted all repair attempts and the software is still failing tests in the sandbox.`;
@@ -567,17 +595,17 @@
             const btn = document.getElementById('btn_scout');
             const resDiv = document.getElementById('res_scout');
             const outDiv = document.getElementById('out_scout');
-            
+
             if (!repo || !task) return alert("Repository path and task are required.");
-            
+
             btn.disabled = true;
             btn.textContent = "Scouting Codebase...";
             resDiv.style.display = "block";
             outDiv.innerHTML = '<p style="color:var(--text-muted); padding: 10px 0;">Scanning repository for relevance signatures...</p>';
-            
+
             try {
-                const data = await postData('/api/scout', {repo, task});
-                if(data.error) {
+                const data = await postData('/api/scout', { repo, task });
+                if (data.error) {
                     outDiv.innerHTML = `<div style="color:#ef4444; padding: 16px; background: #fef2f2; border-radius: 8px;">Error: ${data.error}</div>`;
                 } else {
                     if (data.results.length === 0) {
@@ -608,17 +636,17 @@
             const btn = document.getElementById('btn_search');
             const resDiv = document.getElementById('res_search');
             const outDiv = document.getElementById('out_search');
-            
+
             if (!repo || !task) return alert("Repository path and task are required.");
-            
+
             btn.disabled = true;
             btn.textContent = "Processing Autonomous Pipeline...";
             resDiv.style.display = "block";
             outDiv.textContent = 'Agent is running pipeline...\nThis may take several minutes depending on verification lengths and LLM response time.\nPlease leave this page open.';
-            
+
             try {
-                const data = await postData('/api/search', {repo, task, dry_run, plans: 3, attempts: 2});
-                if(data.error) {
+                const data = await postData('/api/search', { repo, task, dry_run, plans: 3, attempts: 2 });
+                if (data.error) {
                     outDiv.textContent = `Error: ${data.error}`;
                 } else {
                     let str = `========================================================\n`;
@@ -628,7 +656,7 @@
                     str += `Plans Generated:   ${data.stats.plans_generated || 0}\n`;
                     str += `Patches Generated: ${data.stats.patches_generated || 0}\n`;
                     str += `Patches Accepted:  ${data.stats.patches_accepted || 0}\n\n`;
-                    
+
                     if (data.best_patch) {
                         str += `🏆 BEST PATCH SELECTED\n`;
                         str += `--------------------------------------------------------\n`;
@@ -639,7 +667,7 @@
                     } else if (dry_run && data.patches && data.patches.length > 0) {
                         str += `[DRY RUN] Generated ${data.patches.length} patch plans:\n\n`;
                         data.patches.forEach((p, i) => {
-                            str += `Plan ${i+1}: ${p.strategy} -> ${p.target_files.join(', ')}\n`;
+                            str += `Plan ${i + 1}: ${p.strategy} -> ${p.target_files.join(', ')}\n`;
                         });
                     } else {
                         str += `❌ No valid verified patches were generated that passed the test suite.`;
@@ -660,24 +688,24 @@
             const btn = document.getElementById('btn_verify');
             const resDiv = document.getElementById('res_verify');
             const outDiv = document.getElementById('out_verify');
-            
+
             if (!repo || !patch) return alert("Repository path and patch text are required.");
-            
+
             btn.disabled = true;
             btn.textContent = "Booting Sandbox Container...";
             resDiv.style.display = "block";
             outDiv.textContent = 'Spawning Docker workspace and executing verification pipeline...';
-            
+
             try {
-                const data = await postData('/api/verify', {repo, patch, fail_fast: false});
-                if(data.error) {
+                const data = await postData('/api/verify', { repo, patch, fail_fast: false });
+                if (data.error) {
                     outDiv.textContent = `Startup Error: ${data.error}`;
                 } else {
                     let str = `========================================================\n`;
                     str += `  VERIFICATION ${data.passed ? '✅ PASSED' : '❌ FAILED'}\n`;
                     str += `========================================================\n`;
                     str += `Total Wall Time: ${data.total_duration_ms}ms\n\n`;
-                    
+
                     for (const [stage, info] of Object.entries(data.stage_results || {})) {
                         str += `[${info.passed ? 'PASS' : 'FAIL'}] ${stage.toUpperCase()} (${info.duration_ms}ms)\n`;
                         if (info.details) {
@@ -709,7 +737,7 @@
             resDiv.style.display = 'block';
             outDiv.textContent = 'AI is reading and analyzing the codebase...';
             try {
-                const data = await postData('/api/explain', {repo, target});
+                const data = await postData('/api/explain', { repo, target });
                 outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
             } catch (err) { outDiv.textContent = `Failed: ${err}`; }
             finally { btn.disabled = false; btn.textContent = 'Explain Code'; }
@@ -727,7 +755,7 @@
             resDiv.style.display = 'block';
             outDiv.textContent = 'AI is analyzing the code and generating a diff...';
             try {
-                const data = await postData('/api/refactor', {repo, target, instruction});
+                const data = await postData('/api/refactor', { repo, target, instruction });
                 outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
             } catch (err) { outDiv.textContent = `Failed: ${err}`; }
             finally { btn.disabled = false; btn.textContent = 'Generate Refactoring Patch'; }
@@ -744,7 +772,7 @@
             resDiv.style.display = 'block';
             outDiv.textContent = 'AI is reviewing the source code...';
             try {
-                const data = await postData('/api/review', {repo, target});
+                const data = await postData('/api/review', { repo, target });
                 outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
             } catch (err) { outDiv.textContent = `Failed: ${err}`; }
             finally { btn.disabled = false; btn.textContent = 'Run Code Review'; }
@@ -761,7 +789,7 @@
             resDiv.style.display = 'block';
             outDiv.textContent = 'AI is generating comprehensive pytest tests...';
             try {
-                const data = await postData('/api/test-gen', {repo, target});
+                const data = await postData('/api/test-gen', { repo, target });
                 outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
             } catch (err) { outDiv.textContent = `Failed: ${err}`; }
             finally { btn.disabled = false; btn.textContent = 'Generate Tests'; }
@@ -778,10 +806,36 @@
             resDiv.style.display = 'block';
             outDiv.textContent = 'AI is scanning the project and writing documentation...';
             try {
-                const data = await postData('/api/doc-gen', {repo, type});
+                const data = await postData('/api/doc-gen', { repo, type });
                 outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
             } catch (err) { outDiv.textContent = `Failed: ${err}`; }
             finally { btn.disabled = false; btn.textContent = 'Generate Documentation'; }
+        }
+
+        async function runAgent() {
+            const repo = document.getElementById('ag_repo').value;
+            const objective = document.getElementById('ag_obj').value;
+            const max_iterations = document.getElementById('ag_max').value;
+            const btn = document.getElementById('btn_agent');
+            const resDiv = document.getElementById('res_agent');
+            const outDiv = document.getElementById('out_agent');
+
+            if (!repo || !objective) return alert('Repository path and objective are required.');
+
+            btn.disabled = true;
+            btn.textContent = 'Agent Running...';
+            resDiv.style.display = 'block';
+            outDiv.textContent = '🚀 Agent initialized. Starting autonomous loop...';
+
+            try {
+                const data = await postData('/api/agent', { repo, objective, max_iterations });
+                outDiv.textContent = data.result || `Error: ${data.error}`;
+            } catch (err) {
+                outDiv.textContent = `Failed to connect to backend: ${err}`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Launch Agent Loop';
+            }
         }
     </script>
 </body>
