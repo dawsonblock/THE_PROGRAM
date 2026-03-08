@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Raptor Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg-color: #ffffff;
+            --card-bg: rgba(255, 255, 255, 0.95);
+            --border-color: #e2e8f0;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            background-image:
+                radial-gradient(#e2e8f0 1.5px, transparent 1.5px),
+                radial-gradient(#e2e8f0 1.5px, transparent 1.5px);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+            color: var(--text-dark);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header {
+            width: 100%;
+            padding: 24px 0;
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-color);
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        h1 {
+            font-weight: 700;
+            margin: 0;
+            font-size: 28px;
+            background: -webkit-linear-gradient(45deg, #1e40af, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 900px;
+            margin: 40px auto;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 24px;
+            justify-content: center;
+        }
+
+        .tab {
+            padding: 12px 28px;
+            border-radius: 999px;
+            border: 1px solid var(--border-color);
+            background: white;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+        }
+
+        .tab:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-1px);
+        }
+
+        .tab.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        }
+
+        .panel {
+            display: none;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.06);
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px) scale(0.99);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            color: var(--text-dark);
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #334155;
+            font-size: 0.9rem;
+        }
+
+        input[type="text"],
+        textarea {
+            width: 100%;
+            padding: 14px 18px;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            background: #ffffff;
+            font-family: inherit;
+            font-size: 1rem;
+            color: var(--text-dark);
+            transition: all 0.2s ease;
+            box-sizing: border-box;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
+        }
+
+        textarea {
+            min-height: 180px;
+            resize: vertical;
+            font-family: 'Menlo', 'Courier New', monospace;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        input[type="text"]:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #f1f5f9;
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        button.run-btn {
+            background: linear-gradient(135deg, var(--primary) 0%, #3b82f6 100%);
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            font-size: 1.05rem;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+
+        button.run-btn:hover {
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+            transform: translateY(-2px);
+        }
+
+        button.run-btn:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+            opacity: 0.7;
+        }
+
+        .results {
+            margin-top: 32px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 24px;
+        }
+
+        .log-box {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 20px;
+            border-radius: 12px;
+            font-family: 'Menlo', 'Courier New', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            max-height: 450px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.3);
+            border: 1px solid #1e293b;
+        }
+
+        .result-card {
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
+            transition: transform 0.2s ease;
+        }
+
+        .result-card:hover {
+            transform: translateY(-2px);
+            border-color: #cbd5e1;
+        }
+
+        .score-badge {
+            background: #eff6ff;
+            color: #1d4ed8;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            float: right;
+            border: 1px solid #bfdbfe;
+        }
+
+        .code-snippet {
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 8px;
+            font-family: 'Menlo', monospace;
+            font-size: 0.85rem;
+            margin-top: 12px;
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h1>Code Raptor Dashboard</h1>
+    </div>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('search')">Autonomous Search</button>
+            <button class="tab" onclick="switchTab('scout')">Scout Codebase</button>
+            <button class="tab" onclick="switchTab('verify')">Verify Patch</button>
+            <button class="tab" onclick="switchTab('create')">Create Software</button>
+            <button class="tab" onclick="switchTab('explain')">Explain Code</button>
+            <button class="tab" onclick="switchTab('refactor')">Refactor</button>
+            <button class="tab" onclick="switchTab('review')">Code Review</button>
+            <button class="tab" onclick="switchTab('testgen')">Test Gen</button>
+            <button class="tab" onclick="switchTab('docgen')">Doc Gen</button>
+        </div>
+
+        <!-- CREATE PANEL -->
+        <div id="create" class="panel">
+            <h2>Software Genesis</h2>
+            <p style="margin-bottom: 24px; color: var(--text-muted); line-height: 1.5;">Generate a completely new
+                software project from scratch. Code Raptor will use iterative Test-Driven Development (TDD) natively in
+                the Docker Sandbox to ensure the generated code works before presenting it to you.</p>
+
+            <div class="form-group">
+                <label>Target Directory</label>
+                <input type="text" id="c_dir" placeholder="/Users/username/projects/new-snake-game">
+            </div>
+
+            <div class="form-group">
+                <label>Software Description</label>
+                <textarea id="c_task" placeholder="Write a python CLI program that plays Tic-Tac-Toe."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Repair Attempts</label>
+                <input type="text" id="c_attempts" value="3" style="width: 100px;">
+            </div>
+
+            <button class="run-btn" id="btn_create" onclick="runCreate()">Generate Software</button>
+
+            <div class="results" id="res_create" style="display: none;">
+                <h3>Execution Log</h3>
+                <div id="out_create" class="log-box"></div>
+            </div>
+        </div>
+
+        <!-- SEARCH PANEL -->
+        <div id="search" class="panel active">
+            <h2>Autonomous Agent</h2>
+            <p style="margin-bottom: 24px; color: var(--text-muted); line-height: 1.5;">Automatically find, fix, and
+                evaluate code for a specific task using the configured LLM. Edits are safely tested in a sandboxed
+                Docker environment.</p>
+
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="s_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+
+            <div class="form-group">
+                <label>Task Description</label>
+                <input type="text" id="s_task" placeholder="Fix the null pointer exception when loading a user">
+            </div>
+
+            <div class="form-group checkbox-group" style="margin-bottom: 32px;">
+                <input type="checkbox" id="s_dryrun" style="width: 18px; height: 18px; cursor: pointer;">
+                <label for="s_dryrun" style="margin: 0; cursor: pointer;">Dry-run mode (Only plan strategies, don't
+                    execute LLM or tests)</label>
+            </div>
+
+            <button class="run-btn" id="btn_search" onclick="runSearch()">Execute Autonomous Search</button>
+
+            <div class="results" id="res_search" style="display: none;">
+                <h3>Execution Log</h3>
+                <div id="out_search" class="log-box"></div>
+            </div>
+        </div>
+
+        <!-- SCOUT PANEL -->
+        <div id="scout" class="panel">
+            <h2>Heuristic Scout</h2>
+            <p style="margin-bottom: 24px; color: var(--text-muted); line-height: 1.5;">Quickly scan the codebase to
+                find the most relevant files and functions for a task keyword without using AI.</p>
+
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="sc_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+
+            <div class="form-group">
+                <label>Task Keyword or Description</label>
+                <input type="text" id="sc_task" placeholder="authentication logic / API keys">
+            </div>
+
+            <button class="run-btn" id="btn_scout" onclick="runScout()">Run Scout Analysis</button>
+
+            <div class="results" id="res_scout" style="display: none;">
+                <h3>Top Matches</h3>
+                <div id="out_scout"></div>
+            </div>
+        </div>
+
+        <!-- VERIFY PANEL -->
+        <div id="verify" class="panel">
+            <h2>Sandbox Verification</h2>
+            <p style="margin-bottom: 24px; color: var(--text-muted); line-height: 1.5;">Safely test an existing unified
+                diff inside an isolated Docker sandbox. The pipeline checks syntax, linting, tests, and security
+                heuristics.</p>
+
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="v_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+
+            <div class="form-group">
+                <label>Unified Diff Patch</label>
+                <textarea id="v_patch"
+                    placeholder="--- a/main.py&#10;+++ b/main.py&#10;@@ -1,2 +1,3 @@&#10; def run():&#10;+    print('fixed')"></textarea>
+            </div>
+
+            <button class="run-btn" id="btn_verify" onclick="runVerify()">Run Isolated Verification</button>
+
+            <div class="results" id="res_verify" style="display: none;">
+                <h3>Verification Report</h3>
+                <div id="out_verify" class="log-box"></div>
+            </div>
+        </div>
+
+        <!-- EXPLAIN PANEL -->
+        <div id="explain" class="panel">
+            <h2>AI Code Explainer</h2>
+            <p class="panel-desc">Read a file or directory and generate a structured Markdown breakdown of architecture,
+                key components, data flow, and complexity hotspots.</p>
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="e_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+            <div class="form-group">
+                <label>Target (file or directory relative to repo)</label>
+                <input type="text" id="e_target" placeholder="src/main.py">
+            </div>
+            <button class="run-btn" id="btn_explain" onclick="runExplain()">Explain Code</button>
+            <div class="results" id="res_explain" style="display: none;">
+                <h3>Architecture Breakdown</h3>
+                <div id="out_explain" class="log-box"></div>
+            </div>
+        </div>
+
+        <!-- REFACTOR PANEL -->
+        <div id="refactor" class="panel">
+            <h2>AI Refactoring Agent</h2>
+            <p class="panel-desc">Provide a source file and a natural-language instruction. The AI will produce a
+                unified diff patch implementing the refactoring.</p>
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="rf_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+            <div class="form-group">
+                <label>Target File (relative to repo)</label>
+                <input type="text" id="rf_target" placeholder="src/db.py">
+            </div>
+            <div class="form-group">
+                <label>Refactoring Instruction</label>
+                <input type="text" id="rf_instruction" placeholder="Extract DB queries into a repository pattern">
+            </div>
+            <button class="run-btn" id="btn_refactor" onclick="runRefactor()">Generate Refactoring Patch</button>
+            <div class="results" id="res_refactor" style="display: none;">
+                <h3>Generated Diff</h3>
+                <div id="out_refactor" class="log-box"></div>
+            </div>
+        </div>
+
+        <!-- REVIEW PANEL -->
+        <div id="review" class="panel">
+            <h2>Automated Code Review</h2>
+            <p class="panel-desc">AI reads a source file and produces a structured code review with severity-rated
+                findings (CRITICAL/WARNING/INFO) and a quality score.</p>
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="rv_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+            <div class="form-group">
+                <label>Target File (relative to repo)</label>
+                <input type="text" id="rv_target" placeholder="src/auth.py">
+            </div>
+            <button class="run-btn" id="btn_review" onclick="runReview()">Run Code Review</button>
+            <div class="results" id="res_review" style="display: none;">
+                <h3>Review Report</h3>
+                <div id="out_review" class="log-box"></div>
+            </div>
+        </div>
+
+        <!-- TEST GEN PANEL -->
+        <div id="testgen" class="panel">
+            <h2>Test Suite Generator</h2>
+            <p class="panel-desc">Generate a comprehensive pytest test suite for any source file. Tests are written to
+                <code>tests/test_&lt;filename&gt;.py</code> and validated in the sandbox.</p>
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="tg_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+            <div class="form-group">
+                <label>Source File to Test (relative to repo)</label>
+                <input type="text" id="tg_target" placeholder="src/auth.py">
+            </div>
+            <button class="run-btn" id="btn_testgen" onclick="runTestGen()">Generate Tests</button>
+            <div class="results" id="res_testgen" style="display: none;">
+                <h3>Generated Test Suite</h3>
+                <div id="out_testgen" class="log-box"></div>
+            </div>
+        </div>
+
+        <!-- DOC GEN PANEL -->
+        <div id="docgen" class="panel">
+            <h2>Documentation Generator</h2>
+            <p class="panel-desc">Generate comprehensive project documentation (README, API reference, or Developer
+                Guide) from the source tree.</p>
+            <div class="form-group">
+                <label>Repository Path</label>
+                <input type="text" id="dg_repo" placeholder="/Users/username/projects/my-app">
+            </div>
+            <div class="form-group">
+                <label>Document Type</label>
+                <select id="dg_type">
+                    <option value="readme">README.md</option>
+                    <option value="api">API Reference</option>
+                    <option value="guide">Developer Guide</option>
+                </select>
+            </div>
+            <button class="run-btn" id="btn_docgen" onclick="runDocGen()">Generate Documentation</button>
+            <div class="results" id="res_docgen" style="display: none;">
+                <h3>Generated Documentation</h3>
+                <div id="out_docgen" class="log-box"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set default path on load
+        const currentPath = window.location.pathname;
+        
+        function switchTab(tabId) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        async function postData(url, data) {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            return response.json();
+        }
+
+        async function runCreate() {
+            const dir = document.getElementById('c_dir').value;
+            const task = document.getElementById('c_task').value;
+            const attempts = parseInt(document.getElementById('c_attempts').value);
+            const btn = document.getElementById('btn_create');
+            const resDiv = document.getElementById('res_create');
+            const outDiv = document.getElementById('out_create');
+            
+            if (!dir || !task) return alert("Target directory and task description are required.");
+            
+            btn.disabled = true;
+            btn.textContent = "Booting Genesis Engine...";
+            resDiv.style.display = "block";
+            outDiv.textContent = 'Agent is designing and generating code...\nThis requires multiple LLM calls and sandbox evaluations. Please leave this page open.';
+            
+            try {
+                const data = await postData('/api/create', {dir, task, attempts});
+                if(data.error) {
+                    outDiv.textContent = `Error: ${data.error}`;
+                } else if(data.success) {
+                    outDiv.textContent = `✅ Software Genesis Complete!\n\nAll components successfully generated and passed sandbox tests.\nLocation: ${data.dir}`;
+                } else {
+                    outDiv.textContent = `❌ Software Genesis Failed.\n\nThe AI exhausted all repair attempts and the software is still failing tests in the sandbox.`;
+                }
+            } catch (err) {
+                outDiv.textContent = `Failed to connect to backend: ${err}`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Generate Software";
+            }
+        }
+
+        async function runScout() {
+            const repo = document.getElementById('sc_repo').value;
+            const task = document.getElementById('sc_task').value;
+            const btn = document.getElementById('btn_scout');
+            const resDiv = document.getElementById('res_scout');
+            const outDiv = document.getElementById('out_scout');
+            
+            if (!repo || !task) return alert("Repository path and task are required.");
+            
+            btn.disabled = true;
+            btn.textContent = "Scouting Codebase...";
+            resDiv.style.display = "block";
+            outDiv.innerHTML = '<p style="color:var(--text-muted); padding: 10px 0;">Scanning repository for relevance signatures...</p>';
+            
+            try {
+                const data = await postData('/api/scout', {repo, task});
+                if(data.error) {
+                    outDiv.innerHTML = `<div style="color:#ef4444; padding: 16px; background: #fef2f2; border-radius: 8px;">Error: ${data.error}</div>`;
+                } else {
+                    if (data.results.length === 0) {
+                        outDiv.innerHTML = `<div style="padding: 16px; background: #f8fafc; border-radius: 8px;">No relevant files found.</div>`;
+                    } else {
+                        outDiv.innerHTML = data.results.map(r => `
+                            <div class="result-card">
+                                <span class="score-badge">Match: ${r.score.toFixed(1)}</span>
+                                <h4 style="margin: 0 0 12px 0; font-size: 1.1rem; color: #0f172a;">📄 ${r.path}</h4>
+                                <p style="font-size:0.9rem; color:var(--text-muted); margin:0;"><strong>Reason:</strong> ${r.reason}</p>
+                                ${r.symbols && r.symbols.length > 0 ? `<div class="code-snippet"><strong>Symbols detected:</strong> ${r.symbols.join(', ')}</div>` : ''}
+                            </div>
+                        `).join('');
+                    }
+                }
+            } catch (err) {
+                outDiv.innerHTML = `<div style="color:#ef4444; padding: 16px; background: #fef2f2; border-radius: 8px;">Failed to connect to backend: ${err}</div>`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Run Scout Analysis";
+            }
+        }
+
+        async function runSearch() {
+            const repo = document.getElementById('s_repo').value;
+            const task = document.getElementById('s_task').value;
+            const dry_run = document.getElementById('s_dryrun').checked;
+            const btn = document.getElementById('btn_search');
+            const resDiv = document.getElementById('res_search');
+            const outDiv = document.getElementById('out_search');
+            
+            if (!repo || !task) return alert("Repository path and task are required.");
+            
+            btn.disabled = true;
+            btn.textContent = "Processing Autonomous Pipeline...";
+            resDiv.style.display = "block";
+            outDiv.textContent = 'Agent is running pipeline...\nThis may take several minutes depending on verification lengths and LLM response time.\nPlease leave this page open.';
+            
+            try {
+                const data = await postData('/api/search', {repo, task, dry_run, plans: 3, attempts: 2});
+                if(data.error) {
+                    outDiv.textContent = `Error: ${data.error}`;
+                } else {
+                    let str = `========================================================\n`;
+                    str += `  SEARCH COMPLETED IN ${data.stats.duration_s || '?'}s\n`;
+                    str += `========================================================\n`;
+                    str += `Files Scanned:     ${data.stats.files_scanned || 0}\n`;
+                    str += `Plans Generated:   ${data.stats.plans_generated || 0}\n`;
+                    str += `Patches Generated: ${data.stats.patches_generated || 0}\n`;
+                    str += `Patches Accepted:  ${data.stats.patches_accepted || 0}\n\n`;
+                    
+                    if (data.best_patch) {
+                        str += `🏆 BEST PATCH SELECTED\n`;
+                        str += `--------------------------------------------------------\n`;
+                        str += `Confidence: ${data.best_patch.confidence.toFixed(2)}\n`;
+                        str += `Strategy:   ${data.best_patch.strategy}\n`;
+                        str += `Files:      ${data.best_patch.target_files.join(', ')}\n\n`;
+                        str += data.best_patch.patch_text;
+                    } else if (dry_run && data.patches && data.patches.length > 0) {
+                        str += `[DRY RUN] Generated ${data.patches.length} patch plans:\n\n`;
+                        data.patches.forEach((p, i) => {
+                            str += `Plan ${i+1}: ${p.strategy} -> ${p.target_files.join(', ')}\n`;
+                        });
+                    } else {
+                        str += `❌ No valid verified patches were generated that passed the test suite.`;
+                    }
+                    outDiv.textContent = str;
+                }
+            } catch (err) {
+                outDiv.textContent = `Failed to connect to backend: ${err}`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Execute Autonomous Search";
+            }
+        }
+
+        async function runVerify() {
+            const repo = document.getElementById('v_repo').value;
+            const patch = document.getElementById('v_patch').value;
+            const btn = document.getElementById('btn_verify');
+            const resDiv = document.getElementById('res_verify');
+            const outDiv = document.getElementById('out_verify');
+            
+            if (!repo || !patch) return alert("Repository path and patch text are required.");
+            
+            btn.disabled = true;
+            btn.textContent = "Booting Sandbox Container...";
+            resDiv.style.display = "block";
+            outDiv.textContent = 'Spawning Docker workspace and executing verification pipeline...';
+            
+            try {
+                const data = await postData('/api/verify', {repo, patch, fail_fast: false});
+                if(data.error) {
+                    outDiv.textContent = `Startup Error: ${data.error}`;
+                } else {
+                    let str = `========================================================\n`;
+                    str += `  VERIFICATION ${data.passed ? '✅ PASSED' : '❌ FAILED'}\n`;
+                    str += `========================================================\n`;
+                    str += `Total Wall Time: ${data.total_duration_ms}ms\n\n`;
+                    
+                    for (const [stage, info] of Object.entries(data.stage_results || {})) {
+                        str += `[${info.passed ? 'PASS' : 'FAIL'}] ${stage.toUpperCase()} (${info.duration_ms}ms)\n`;
+                        if (info.details) {
+                            if (info.details.stdout) str += `  STDOUT:\n    ${info.details.stdout.replace(/\n/g, '\n    ')}\n`;
+                            if (info.details.stderr) str += `  STDERR:\n    ${info.details.stderr.replace(/\n/g, '\n    ')}\n`;
+                            if (info.details.error) str += `  ERROR:\n    ${info.details.error}\n`;
+                            if (info.details.issues) str += `  SECURITY THREATS DETECTED:\n    ${info.details.issues.join('\n    ')}\n`;
+                        }
+                        str += `\n`;
+                    }
+                    outDiv.textContent = str;
+                }
+            } catch (err) {
+                outDiv.textContent = `Connection Failure: ${err}`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "Run Isolated Verification";
+            }
+        }
+
+        async function runExplain() {
+            const repo = document.getElementById('e_repo').value;
+            const target = document.getElementById('e_target').value;
+            const btn = document.getElementById('btn_explain');
+            const resDiv = document.getElementById('res_explain');
+            const outDiv = document.getElementById('out_explain');
+            if (!repo || !target) return alert('Repository path and target are required.');
+            btn.disabled = true; btn.textContent = 'Analyzing Code...';
+            resDiv.style.display = 'block';
+            outDiv.textContent = 'AI is reading and analyzing the codebase...';
+            try {
+                const data = await postData('/api/explain', {repo, target});
+                outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
+            } catch (err) { outDiv.textContent = `Failed: ${err}`; }
+            finally { btn.disabled = false; btn.textContent = 'Explain Code'; }
+        }
+
+        async function runRefactor() {
+            const repo = document.getElementById('rf_repo').value;
+            const target = document.getElementById('rf_target').value;
+            const instruction = document.getElementById('rf_instruction').value;
+            const btn = document.getElementById('btn_refactor');
+            const resDiv = document.getElementById('res_refactor');
+            const outDiv = document.getElementById('out_refactor');
+            if (!repo || !target || !instruction) return alert('All fields are required.');
+            btn.disabled = true; btn.textContent = 'Generating Refactoring Patch...';
+            resDiv.style.display = 'block';
+            outDiv.textContent = 'AI is analyzing the code and generating a diff...';
+            try {
+                const data = await postData('/api/refactor', {repo, target, instruction});
+                outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
+            } catch (err) { outDiv.textContent = `Failed: ${err}`; }
+            finally { btn.disabled = false; btn.textContent = 'Generate Refactoring Patch'; }
+        }
+
+        async function runReview() {
+            const repo = document.getElementById('rv_repo').value;
+            const target = document.getElementById('rv_target').value;
+            const btn = document.getElementById('btn_review');
+            const resDiv = document.getElementById('res_review');
+            const outDiv = document.getElementById('out_review');
+            if (!repo || !target) return alert('Repository path and target are required.');
+            btn.disabled = true; btn.textContent = 'Running AI Code Review...';
+            resDiv.style.display = 'block';
+            outDiv.textContent = 'AI is reviewing the source code...';
+            try {
+                const data = await postData('/api/review', {repo, target});
+                outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
+            } catch (err) { outDiv.textContent = `Failed: ${err}`; }
+            finally { btn.disabled = false; btn.textContent = 'Run Code Review'; }
+        }
+
+        async function runTestGen() {
+            const repo = document.getElementById('tg_repo').value;
+            const target = document.getElementById('tg_target').value;
+            const btn = document.getElementById('btn_testgen');
+            const resDiv = document.getElementById('res_testgen');
+            const outDiv = document.getElementById('out_testgen');
+            if (!repo || !target) return alert('Repository path and target are required.');
+            btn.disabled = true; btn.textContent = 'Generating Test Suite...';
+            resDiv.style.display = 'block';
+            outDiv.textContent = 'AI is generating comprehensive pytest tests...';
+            try {
+                const data = await postData('/api/test-gen', {repo, target});
+                outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
+            } catch (err) { outDiv.textContent = `Failed: ${err}`; }
+            finally { btn.disabled = false; btn.textContent = 'Generate Tests'; }
+        }
+
+        async function runDocGen() {
+            const repo = document.getElementById('dg_repo').value;
+            const type = document.getElementById('dg_type').value;
+            const btn = document.getElementById('btn_docgen');
+            const resDiv = document.getElementById('res_docgen');
+            const outDiv = document.getElementById('out_docgen');
+            if (!repo) return alert('Repository path is required.');
+            btn.disabled = true; btn.textContent = 'Generating Documentation...';
+            resDiv.style.display = 'block';
+            outDiv.textContent = 'AI is scanning the project and writing documentation...';
+            try {
+                const data = await postData('/api/doc-gen', {repo, type});
+                outDiv.textContent = data.error ? `Error: ${data.error}` : data.result;
+            } catch (err) { outDiv.textContent = `Failed: ${err}`; }
+            finally { btn.disabled = false; btn.textContent = 'Generate Documentation'; }
+        }
+    </script>
+</body>
+
+</html>
